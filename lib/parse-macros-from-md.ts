@@ -443,10 +443,18 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		referencesImgOrLinkMatch = referenceImgOrLinkRegex.exec(md);
 	}
 
+	// `[text]` on its own is only a link or an image when the document defines a
+	// reference named `text`. Otherwise it is plain text, e.g. the array
+	// `["yes", "no"]`. Reference names are case-insensitive in CommonMark.
+	const referenceNames: Set<string> = new Set(Object.keys(references).map((key: string): string => key.toLowerCase()));
 	let selfReferenceMatch: RegExpExecArray = selfReferenceRegex.exec(md);
 	while (selfReferenceMatch) {
 		const fullMatch: string = selfReferenceMatch[0].trim();
 		const refKey: string = selfReferenceMatch[1].trim();
+		if (!referenceNames.has(refKey.toLowerCase())) {
+			selfReferenceMatch = selfReferenceRegex.exec(md);
+			continue;
+		}
 		const selfReferenceIndex: number = selfReferenceMatch.index + selfReferenceMatch[0].indexOf(fullMatch);
 		if (fullMatch.startsWith('!')) {
 			img.push({

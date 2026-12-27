@@ -634,6 +634,30 @@ Thank you for attending my talk.
 			assert.deepEqual(comparable(macros), comparable(expected));
 		});
 
+		it('does not parse arrays as links', () => {
+			const md: string = `This is a document.
+
+["yes", "no"]
+
+Ya know?
+`;
+			const macros: ParsedMacros = parseMacrosFromMd(md);
+			assert.deepEqual(comparable(macros), comparable(EMPTY_PARSE_RESULTS));
+		});
+
+		it('only parses [text] as a link or an image when its reference is defined', () => {
+			const md: string = `Not links: [1, 2] and ![nope] here.
+
+Links: [docs] and [Docs] and ![logo] here.
+
+[docs]: www.example.com
+[logo]: www.example.com/logo.png
+`;
+			const macros: ParsedMacros = parseMacrosFromMd(md);
+			assert.deepEqual(macros.links.map((l: ParsedLink) => l.referenceKey), ['docs', 'Docs']);
+			assert.deepEqual(macros.img.map((i: ParsedImage) => i.referenceKey), ['logo']);
+		});
+
 		it('skips over reference-style links within code snippets', () => {
 			const md: string = `
 \`some-code\`\`some-more-code\`
