@@ -30,9 +30,7 @@ module.exports = [
         describe: 'readonly',
         it: 'readonly',
         beforeEach: 'readonly',
-        afterEach: 'readonly',
-        // Webpack globals
-        __WebpackModuleApi: 'readonly'
+        afterEach: 'readonly'
       }
     },
     plugins: {
@@ -67,8 +65,6 @@ module.exports = [
   // Ignore patterns
   {
     ignores: [
-      'webpack/**',
-      'Gulpfile.js',
       'build/**',
       'dist/**',
       'node_modules/**'

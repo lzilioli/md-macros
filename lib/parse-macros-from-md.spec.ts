@@ -1,7 +1,7 @@
-import { parseMacrosFromMd } from "@lib/parse-macros-from-md";
+import { parseMacrosFromMd } from "./parse-macros-from-md";
 import assert from "assert";
-import { ParsedBlock, ParsedCodeBlock, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedTag, WikiLink } from "./entries";
-import { EMPTY_PARSE_RESULTS } from '@lib/EMPTY_PARSE_RESULTS';
+import { ParsedBlock, ParsedCodeBlock, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedTag, WikiLink } from "./index";
+import { EMPTY_PARSE_RESULTS } from './EMPTY_PARSE_RESULTS';
 
 // Most tests below predate positions and list items: they compare results
 // without `index` / `line` on links, images and wiki links, without `line` on

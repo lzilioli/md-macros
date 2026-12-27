@@ -1,7 +1,7 @@
-import { replaceMacrosInMd } from "@lib/replace-macros-in-md";
-import { MacroMethod } from "@lib/typedefs";
+import { replaceMacrosInMd } from "./replace-macros-in-md";
+import { MacroMethod } from "./typedefs";
 import assert from "assert";
-import { macros } from "./entries";
+import { macros } from "./index";
 
 export async function test(): Promise<void> {
 	describe( 'replaceMacrosInMd', () => {

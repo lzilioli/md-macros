@@ -1,4 +1,4 @@
-import { ParsedMacros } from "./entries";
+import { ParsedMacros } from "./typedefs";
 
 export const EMPTY_PARSE_RESULTS: ParsedMacros = {
 	custom: [],

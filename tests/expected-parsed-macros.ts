@@ -1,5 +1,5 @@
-import { ParsedMacros } from '@lib/typedefs';
-import { EMPTY_PARSE_RESULTS } from '@lib/EMPTY_PARSE_RESULTS';
+import { ParsedMacros } from '../lib/typedefs';
+import { EMPTY_PARSE_RESULTS } from '../lib/EMPTY_PARSE_RESULTS';
 
 export const EXPECTED_PARSED_MACROS: ParsedMacros = {
     ...EMPTY_PARSE_RESULTS,

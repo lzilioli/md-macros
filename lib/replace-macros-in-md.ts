@@ -1,6 +1,6 @@
-import * as myMacros from '@lib/macros';
-import { parseMacrosFromMd } from '@lib/parse-macros-from-md';
-import { Macro, MacroMethod, ParsedMacros } from '@lib/typedefs';
+import * as myMacros from './macros';
+import { parseMacrosFromMd } from './parse-macros-from-md';
+import { Macro, MacroMethod, ParsedMacros } from './typedefs';
 import * as _ from 'lodash';
 import minimatch from 'minimatch';
 

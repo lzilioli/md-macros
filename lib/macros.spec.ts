@@ -1,7 +1,7 @@
-import * as macros from '@lib/macros';
-import { replaceMacrosInMd } from '@lib/replace-macros-in-md';
+import * as macros from './macros';
+import { replaceMacrosInMd } from './replace-macros-in-md';
 import assert from 'assert';
-import * as mock from 'mock-fs';
+import mock from 'mock-fs';
 
 export async function test(): Promise<void> {
 	describe( 'youtube macro', () => {

@@ -2,34 +2,25 @@
     "compilerOptions": {
         "noImplicitAny": false,
         "removeComments": true,
-        "preserveConstEnums": true,
         "allowSyntheticDefaultImports": true,
+        "esModuleInterop": true,
         "sourceMap": true,
-        "checkJs": false,
-        "allowJs": true,
         "target": "ES2022",
-        "declaration": true,
-        "declarationMap": true,
-        "declarationDir": "dist",
-        "outDir": "/dev/null",
+        "module": "node16",
+        "moduleResolution": "node16",
         "resolveJsonModule": true,
-        "moduleResolution": "node",
+        "skipLibCheck": true,
+        "types": ["node", "mocha"],
+        "noEmit": true,
         "baseUrl": "./",
         "paths": {
-            "@lib/*": ["lib/*"],
-            "@examples/*": ["examples/*"],
-            "@lzilioli/md-macros": ["./lib/entries/index.ts"]
+            "@lzilioli/md-macros": ["./lib/index.ts"]
         }
     },
-    "types": [
-        "node",
-        "webpack-env"
-    ],
     "include": [
         "./lib/**/*",
+        "./bin/**/*",
         "./tests/**/*",
-    ],
-    "exclude": [
-    	"node_modules"
+        "./examples/**/*"
     ]
 }

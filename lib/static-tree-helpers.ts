@@ -1,4 +1,4 @@
-import { ParsedCodeBlock } from '@lib/typedefs';
+import { ParsedCodeBlock } from './typedefs';
 import * as commonmark from 'commonmark';
 import { WalkerEvent } from './parse-macros-from-md';
 

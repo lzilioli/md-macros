@@ -1,6 +1,6 @@
-import { parseHeadersFromMd } from '@lib/parse-macros-from-md';
-import { replaceMacrosInMd } from '@lib/replace-macros-in-md';
-import { MacroMethod, ParsedHeader } from '@lib/typedefs';
+import { parseHeadersFromMd } from './parse-macros-from-md';
+import { replaceMacrosInMd } from './replace-macros-in-md';
+import { MacroMethod, ParsedHeader } from './typedefs';
 import * as fs from 'fs';
 import { constant, kebabCase, times } from 'lodash';
 import * as util from 'util';

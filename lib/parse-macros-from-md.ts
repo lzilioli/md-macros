@@ -1,4 +1,4 @@
-import { Macro, ParsedBlock, ParsedBlockQuote, ParsedCodeBlock, ParsedHeader, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedReferences, ParsedTag, ParsedTask, WikiLink } from '@lib/typedefs';
+import { Macro, ParsedBlock, ParsedBlockQuote, ParsedCodeBlock, ParsedHeader, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedReferences, ParsedTag, ParsedTask, WikiLink } from './typedefs';
 import * as cheerio from 'cheerio';
 import * as commonmark from 'commonmark';
 import { isArray, isUndefined, last, some } from 'lodash';

@@ -21,3 +21,5 @@ tests/
 TODO.md
 tsconfig.json
 webpack/
+tsconfig.build.json
+eslint.config.js

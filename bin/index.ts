@@ -1,7 +1,8 @@
+#!/usr/bin/env node
 import * as fs from 'fs';
 import * as util from 'util';
-import {replaceMacrosInMd} from '@lib/replace-macros-in-md';
-import * as macros from '@lib/macros';
+import {replaceMacrosInMd} from '../lib/replace-macros-in-md';
+import * as macros from '../lib/macros';
 
 const readFileAsync: (path: string) => Promise<Buffer> = util.promisify(fs.readFile);
 const writeFileAsync: (path: string, contents: string) => Promise<void> = util.promisify(fs.writeFile);

@@ -1,6 +1,6 @@
-import { creatingMacrosUsageExample } from '@examples/creating-macros-usage';
-import { parseMacrosFromMdUsageExample } from '@examples/parse-macros-from-md-usage';
-import { replaceMacrosInMdUsageExample } from '@examples/replace-macros-in-md-usage';
+import { creatingMacrosUsageExample } from '../examples/creating-macros-usage';
+import { parseMacrosFromMdUsageExample } from '../examples/parse-macros-from-md-usage';
+import { replaceMacrosInMdUsageExample } from '../examples/replace-macros-in-md-usage';
 import * as assert from 'assert';
 import { EXPECTED_PARSED_MACROS } from './expected-parsed-macros';
 
