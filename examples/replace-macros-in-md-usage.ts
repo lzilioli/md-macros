@@ -26,5 +26,5 @@ export async function replaceMacrosInMdUsageExample(): Promise<void> {
         ['*']
     );
     console.log(renderedWithSkipped);
-    // Hello [[macro:outube url="<youtube embed url>"]]
+    // Hello [[macro:youtube url="<youtube embed url>"]]
 }

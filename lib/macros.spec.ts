@@ -283,5 +283,55 @@ console.log(result)
 				expected
 			);
 		});
+
+		const anchorsDoc: string = `[[macro:mdToc]]
+
+# replaceMacrosInMd
+
+## Usage
+
+# Breaking changes in v7.0.0
+
+## Usage
+
+# Table of Contents`;
+
+		it('builds GitHub-style anchors by default', async () => {
+			const result: string = await macros.mdToc({}, anchorsDoc);
+			assert.strictEqual(result, `# Table of Contents
+
+-   [replaceMacrosInMd](#replacemacrosinmd)
+    -   [Usage](#usage)
+-   [Breaking changes in v7.0.0](#breaking-changes-in-v700)
+    -   [Usage](#usage-1)
+-   [Table of Contents](#table-of-contents-1)`);
+		});
+
+		it('builds GitHub-style anchors when anchors="github"', async () => {
+			const result: string = await replaceMacrosInMd('[[macro:mdToc anchors="github"]]\n\n# Hello, World!', {mdToc: macros.mdToc});
+			assert.strictEqual(result, `# Table of Contents
+
+-   [Hello, World!](#hello-world)
+
+# Hello, World!`);
+		});
+
+		it('builds kebab-case anchors when anchors="kebab"', async () => {
+			const result: string = await macros.mdToc({anchors: 'kebab'}, anchorsDoc);
+			assert.strictEqual(result, `# Table of Contents
+
+-   [replaceMacrosInMd](#replace-macros-in-md)
+    -   [Usage](#usage)
+-   [Breaking changes in v7.0.0](#breaking-changes-in-v-7-0-0)
+    -   [Usage](#usage)
+-   [Table of Contents](#table-of-contents)`);
+		});
+
+		it('throws on an unknown anchors value', async () => {
+			await assert.rejects(
+				macros.mdToc({anchors: 'slug'}, anchorsDoc),
+				/anchors must be "github" or "kebab", got "slug"/
+			);
+		});
 	} );
 }

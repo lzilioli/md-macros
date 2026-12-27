@@ -1,23 +1,71 @@
-
 # md-macros
 
-Extensible macro processing framework for markdown, written in TypeScript.
+A Markdown parser and macro engine for Node.js, written in TypeScript.
 
-![Node.js CI](https://github.com/lzilioli/md-macros/workflows/Node.js%20CI/badge.svg?branch=master)
+[![lint, build, and test](https://github.com/lzilioli/md-macros/actions/workflows/nodejs.yml/badge.svg?branch=stable)](https://github.com/lzilioli/md-macros/actions/workflows/nodejs.yml)
+
+md-macros does two jobs:
+
+1. **Parse Markdown.** `parseMacrosFromMd` reads a document and gives back everything in it: headings, tasks, list items, links, images, reference definitions, Obsidian wiki links, tags, code, block quotes and macro calls. Each one comes with where it sits in the file (offset and line number).
+2. **Expand macros.** `replaceMacrosInMd` finds calls like `[[macro:youtube url="..."]]` and replaces each one with whatever your macro function returns.
+
+It also ships a small CLI that builds this README from `README.tmpl.md`.
 
 [[macro:mdToc]]
 
+# Installation
 
-## Breaking changes in v7.0.0
+The package is published to the GitHub Packages registry. Point the `@lzilioli` scope at it, then install:
 
-In order to call a macro, you must now precede the text with `macro:`. e.g.
-`\\[[youtube url="url"]]` must now be written as `\\[[macro:youtube url="url"]]`.
+```bash
+echo "@lzilioli:registry=https://npm.pkg.github.com" >> .npmrc
+npm install @lzilioli/md-macros
+```
 
-This is so that we can add support for parsing of wiki-style linking in the future,
-and so that the macro system does not collide with common markdown applications,
-which use wiki-style linking.
+GitHub Packages needs a login even for public packages. Use a personal access token with the `read:packages` scope (`npm login --scope=@lzilioli --registry=https://npm.pkg.github.com`).
 
-# Overview
+md-macros needs Node.js 20 or newer.
+
+# Parsing Markdown
+
+`parseMacrosFromMd(md: string): ParsedMacros` takes a Markdown string and returns one object with an array (or map) for each kind of thing it found:
+
+| Key | What it holds |
+|:----|:--------------|
+| `headers` | ATX headings (`#` to `######`): text, level and line. |
+| `tasks` | Checkbox items (`- [ ]`, `- [x]`, `1. [ ]`): whether they're done, how deep they're indented, and their parent, which is the task above them or the heading they sit under. |
+| `lists` | Every list item, task or not, as CommonMark reads the list: marker (`-`, `*`, `+`, `1.`, `2)`), the character in a task's box, first and last line, column, the line of the item it's nested under, the range of the outermost list, and an Obsidian block id (`^my-id`) at the end of the item. |
+| `links` | Inline links (`[text](url "title")`), reference links (`[text][key]`) and shortcut references (`[key]`). Reference links get their URL from the matching definition. |
+| `img` | Images, in the same three styles as links. |
+| `references` | Reference definitions (`[key]: url "title"`), keyed by name. When a key is defined twice, the first one wins, as in CommonMark. |
+| `wikiLinks` | Obsidian wiki links in every form: `[[Target]]`, `[[Target\|Alias]]`, `[[Target#Heading]]`, `[[#Heading]]` (same note), `[[Target#^block-id]]` (block reference) and `![[Target]]` (embed). |
+| `tags` | Hashtags (`#tag`, `#nested/tag`). Tags inside code or block quotes are left out, and so are numbers like `#1`. |
+| `codeBlocks` | Fenced and indented code blocks and inline code spans, with their content and first and last line. |
+| `quotes` | Block quotes. |
+| `custom` | Macro calls (`[[macro:name key="value"]]`): the macro's name and its arguments. `"true"` and `"false"` become booleans. |
+
+Everything that comes from a spot in the file carries `index` (offset in the string) and `line` (0-based), so you can point back at the source or edit it in place.
+
+The parser is forgiving. It is meant to read real notes, so it never gives up on a whole document because of one odd spot: a link title without quotes is kept as written, and a duplicate reference key is ignored. Wiki links and tags inside code are skipped, the way Obsidian does it.
+
+## Example
+
+```typescript
+[[macro:inlineFile path="examples/parse-macros-from-md-usage.ts"]]
+```
+
+<details>
+<summary>What <code>parseMacrosFromMd</code> returns for the document above</summary>
+
+```typescript
+[[macro:inlineFile path="tests/expected-parsed-macros.ts"]]
+```
+
+</details>
+
+# Macros
+
+## Overview
 
 There have been lots of requests and proposals over the years for an official spec for a rich and extensible version of markdown. People want to be able to write clean and succinct text in their markdown files, and have it rendered into complex html components, without the need for  inline html in their markdown files.
 
@@ -28,7 +76,7 @@ To John Gruber's (the creator of Markdown) credit, he designed Markdown to be li
 
 The best thing about markdown is that it's plain text. It is easy to `pre-` or `post-` process any markdown text without interfering with other steps of the text processing pipeline. This is how `mdmacros` works. Technically, this module can work on any text, not just markdown.
 
-## Sample Use Case
+### Sample Use Case
 
 If you want to embed a YouTube video in a markdown document without `mdmacros`, you'd do this:
 
@@ -55,100 +103,97 @@ This is all I need to type in order to include a video.
 
 A clear improvement.
 
-# Usage
+## Macro syntax
 
-mdmacros is available as a cli or a nodejs module.
+A macro call is the word `macro:` and a macro name inside double square brackets, followed by any arguments, written like HTML attributes:
 
-## cli
-
-You can run the bundled macros against any markdown file with:
-
-```bash
-mdmacros README.tmpl.md README.md
+```md
+[[macro:youtube url="https://www.youtube.com/embed/abc123"]]
+[[macro:greeting greeting="Hello" name="User" loud=true]]
 ```
 
-Out of the box you can use this to insert a table of contents section into your readme, by including a call to the `mdToc` macro, or to inline a file with a call to the `inlineFile` macro (both are documented below).
+- The `macro:` prefix is required. It keeps macro calls apart from wiki links, which use the same brackets.
+- A call can span several lines.
+- Argument values `"true"` and `"false"` reach your macro as booleans.
+- Put a backslash in front of a call (`\[[macro:...]]`) to leave it as text. This README does that to show calls without running them.
 
-## nodejs
-
-### Typedefs
+## replaceMacrosInMd
 
 ```typescript
-[[inlineFile path="./lib/typedefs.ts"]]
-```
-
-### Methods
-
-#### replaceMacrosInMd
-
-```
 async function replaceMacrosInMd(
 	md: string,
-	macros: {[key: string]: MacroMethod},
+	macros: {[key: string]: MacroMethod} = bundledMacros,
 	skipMacroNamePatterns: string[] = []
-): Promise<string>`
+): Promise<string>
 ```
 
-This method is where all of the magic happens.
+Finds every macro call in `md`, runs the matching function from `macros`, and puts the result where the call was.
 
-##### Usage
+- It throws if the text calls a macro that isn't in `macros`, unless a skip pattern matches its name.
+- `skipMacroNamePatterns` are [minimatch](https://www.npmjs.com/package/minimatch) patterns matched against macro names. Calls they match are left in the text untouched. `['*']` skips everything, and `['!mdToc']` skips everything except `mdToc`. That lets you expand macros in several passes.
+- Macros run one at a time, in the order they appear.
 
 ```typescript
-[[inlineFile path="examples/replace-macros-in-md-usage.ts"]]
+[[macro:inlineFile path="examples/replace-macros-in-md-usage.ts"]]
 ```
 
-#### parseMacrosFromMd
+## Writing your own macros
 
-`function parseMacrosFromMd(md: string): ParsedMacros`
-
-##### Usage
+A macro is a function that returns a Promise for a string:
 
 ```typescript
-[[inlineFile path="examples/parse-macros-from-md-usage.ts"]]
+type MacroMethod = (args: unknown, mdText: string) => Promise<string>;
 ```
+
+1. `args` holds the arguments written in the call. Each macro decides which arguments it takes. It should check them and throw when something is missing.
+2. `mdText` is the whole original document, before any replacements. Macros like `mdToc` use it to look at the rest of the file.
 
 ```typescript
-[[inlineFile path="tests/expected-parsed-macros.ts"]]
+[[macro:inlineFile path="examples/creating-macros-usage.ts"]]
 ```
 
-#### Bundled macros
+## Bundled macros
 
-This package is intended to aid in the markdown processing pipeline by introducing the *concept* of macros. To that end, it doesn't provide many macros for consumption.
+The package exports three ready-made macros as `macros`.
 
-##### youtube
+### youtube
 
-This macros is utilized in the above examples.
+Returns an `<iframe>` embed for a YouTube video.
 
-###### args
+- `url` (required): the video's embed URL.
 
-`url`: the embed url for the YouTube video
+### mdToc
 
-##### mdToc
+Replaces the call with a table of contents built from the document's headings. The table of contents at the top of this README comes from `\[[macro:mdToc]]`.
 
-This macro takes no arguments, and replaces the macro call with the table of contents for the file.
+- `anchors` (optional): how the heading links are written.
+  - `"github"` (default): the anchors GitHub gives headings, so the links work on GitHub. Repeated headings get `-1`, `-2` and so on.
+  - `"kebab"`: lodash's `kebabCase` of the heading text. This was the only style before 11.2.0. Use `\[[macro:mdToc anchors="kebab"]]` to keep it.
 
-##### inlineFile
+### inlineFile
 
-Inlines the contents of a file into the markdown document.
-Used within this readme for the Typedefs section.
+Replaces the call with the contents of a file. This README uses it for every code sample, so the samples are the same files the tests run.
 
-###### args
+- `path` (required): the file to read, relative to the folder you run from. It throws if the file isn't there.
 
-`path`: path to the file to inline
+# Command line
 
-# Custom macros
+The `mdmacros` command expands `mdToc` and `inlineFile` calls in a file and writes the result to another file:
 
-You can easily write your own macro methods. Be sure to specify all macros that you call in your text in the `macros` argument to `replaceMacrosInMd` when you call it.
+```bash
+npx mdmacros README.tmpl.md README.md
+```
 
-Macros are simple functions that take two arguments, and return a Promise for a string (refer to the `MacroMethod` typedef above.
+It runs `mdToc` first, then `inlineFile`, so the table of contents only lists the template's own headings and not headings inside inlined files. Any other macro call is left as it is.
 
-The arguments passed to the method are as follows:
+This README is built that way from [`README.tmpl.md`](README.tmpl.md).
 
-1. `args` object. This is a map containing whatever was passed to the macro in the markdown text. Each macro defines what goes in the args object that is passed to itself. The macro should take care to validate that it was passed the proper arguments, and throw if not.
-2. `mdText: string`. The text for the original markdown document with no replacements having been made. This is useful for macros such as the `mdToc` macro, which needs the full document in order to generate and return a table of contents.
-
-An example will help illustrate:
+# Types
 
 ```typescript
-[[inlineFile path="examples/creating-macros-usage.ts"]]
+[[macro:inlineFile path="./lib/typedefs.ts"]]
 ```
+
+# Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).

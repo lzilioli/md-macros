@@ -30,3 +30,7 @@ jobs:
     - run: npm run lint
     - run: npm run build
     - run: npm test
+    - name: Check README.md is up to date
+      run: |
+        npm run update-readme
+        git diff --exit-code README.md || { echo "README.md is out of date. Run npm run build && npm run update-readme and commit the result."; exit 1; }

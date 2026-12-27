@@ -37,7 +37,7 @@ export async function creatingMacrosUsageExample(): Promise<void> {
     hello world`); // true
         console.log(rendered);
         /*
-            Hello User:
+            Hello, User:
                 hello world
         */
     });
