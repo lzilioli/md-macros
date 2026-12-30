@@ -1,4 +1,4 @@
-import { Macro, ParsedBlock, ParsedBlockQuote, ParsedCodeBlock, ParsedHeader, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedReferences, ParsedTag, ParsedTask, WikiLink } from './typedefs';
+import { Macro, MacroArgs, ParsedBlock, ParsedBlockQuote, ParsedCodeBlock, ParsedHeader, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedReferences, ParsedTag, ParsedTask, WikiLink } from './typedefs';
 import * as cheerio from 'cheerio';
 import * as commonmark from 'commonmark';
 import { isArray, isUndefined, last, some } from 'lodash';
@@ -302,11 +302,15 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 				.replace(/ {2}/g, ' ')
 				.trim();
 		}
-		const $: cheerio.CheerioAPI = cheerio.load(`<div ${argsString}></div>`);
+		// Read the arguments as HTML attributes. lowerCaseAttributeNames is off
+		// so an argument written as myArg keeps its capital letter.
+		const $: cheerio.CheerioAPI = cheerio.load(`<div ${argsString}></div>`, {
+			xml: { xmlMode: false, lowerCaseAttributeNames: false, decodeEntities: true },
+		});
 		const rawArgs: {[key: string]: string} | undefined = $('div').attr();
-		
+
 		// Coerce boolean string values to actual booleans
-		const args: unknown = {};
+		const args: MacroArgs = {};
 		for (const [key, value] of Object.entries(rawArgs || {})) {
 			if (value === 'true') {
 				args[key] = true;
@@ -320,6 +324,8 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 			name,
 			args,
 			fullMatch,
+			index: macroMatch.index,
+			line: lineOfIndex(lineStarts, macroMatch.index),
 		});
 		macroMatch = macroRegex.exec(md);
 	}

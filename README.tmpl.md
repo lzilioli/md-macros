@@ -114,7 +114,8 @@ A macro call is the word `macro:` and a macro name inside double square brackets
 
 - The `macro:` prefix is required. It keeps macro calls apart from wiki links, which use the same brackets.
 - A call can span several lines.
-- Argument values `"true"` and `"false"` reach your macro as booleans.
+- Argument names keep their capital letters: `myArg="x"` arrives as `myArg`.
+- Argument values `"true"` and `"false"` arrive as booleans. Every other value arrives as text, so `count="3"` is the string `"3"` until a schema turns it into a number.
 - Put a backslash in front of a call (`\[[macro:...]]`) to leave it as text. This README does that to show calls without running them.
 
 ## replaceMacrosInMd
@@ -122,14 +123,23 @@ A macro call is the word `macro:` and a macro name inside double square brackets
 ```typescript
 async function replaceMacrosInMd(
 	md: string,
-	macros: {[key: string]: MacroMethod} = bundledMacros,
+	macros: MacroSet = bundledMacros,
 	skipMacroNamePatterns: string[] = []
 ): Promise<string>
 ```
 
-Finds every macro call in `md`, runs the matching function from `macros`, and puts the result where the call was.
+Finds every macro call in `md`, runs the matching macro from `macros`, and puts the result where the call was.
 
-- It throws if the text calls a macro that isn't in `macros`, unless a skip pattern matches its name.
+- Every call is checked before any macro runs. A call to a macro that isn't in `macros`, a missing required argument, an argument name the macro doesn't declare, or a value its schema refuses is an error.
+- When there are errors, nothing runs. It throws one error that lists every bad call with its line number:
+
+  ```
+  md-macros found 2 problems with macro calls:
+    line 3: imageCallout: missing required argument "title"
+    line 9: imageCallout: unknown argument "widht"
+  ```
+
+- It throws if a macro in `macros` wasn't made with `defineMacro`.
 - `skipMacroNamePatterns` are [minimatch](https://www.npmjs.com/package/minimatch) patterns matched against macro names. Calls they match are left in the text untouched. `['*']` skips everything, and `['!mdToc']` skips everything except `mdToc`. That lets you expand macros in several passes.
 - Macros run one at a time, in the order they appear.
 
@@ -139,14 +149,28 @@ Finds every macro call in `md`, runs the matching function from `macros`, and pu
 
 ## Writing your own macros
 
-A macro is a function that returns a Promise for a string:
+Make a macro with `defineMacro`. It takes a [zod](https://zod.dev) object listing the macro's arguments, and a `run` function that returns a Promise for a string:
 
 ```typescript
-type MacroMethod = (args: unknown, mdText: string) => Promise<string>;
+import { defineMacro, z } from '@lzilioli/md-macros';
+
+const imageCallout = defineMacro({
+	args: z.object({
+		path: z.string(),
+		title: z.string(),
+		width: z.coerce.number().optional(),
+	}),
+	run: async ({ path, title, width }) => `<img src="${path}" title="${title}" width="${width}">`,
+});
 ```
 
-1. `args` holds the arguments written in the call. Each macro decides which arguments it takes. It should check them and throw when something is missing.
-2. `mdText` is the whole original document, before any replacements. Macros like `mdToc` use it to look at the rest of the file.
+1. `args` declares every argument the macro takes. md-macros makes the schema strict, so an argument name it doesn't list is an error. That catches typos like `widht`. Use `.optional()` and `.default()` for optional arguments, `z.coerce.number()` for numbers, and `.refine()` for rules that involve more than one argument, like "pass `path` or `url`".
+2. `run` gets the arguments after they pass the schema, typed from it. It never sees a call with bad arguments.
+3. `run`'s second argument, `mdText`, is the whole original document, before any replacements. Macros like `mdToc` use it to look at the rest of the file.
+
+Build schemas with the `z` that md-macros exports, so they come from the same copy of zod that checks them. TypeScript only knows which arguments are required when your project has `strict` turned on, as zod requires. Without it, every argument's type is optional, but calls are still checked when the markdown runs.
+
+`replaceMacrosInMd` only accepts macros made with `defineMacro`. Plain functions are refused.
 
 ```typescript
 [[macro:inlineFile path="examples/creating-macros-usage.ts"]]
@@ -154,7 +178,7 @@ type MacroMethod = (args: unknown, mdText: string) => Promise<string>;
 
 ## Bundled macros
 
-The package exports three ready-made macros as `macros`.
+The package exports three ready-made macros as `macros`. Each is a `defineMacro` result, so `macros.inlineFile.run({ path: 'notes.md' }, '')` calls one directly.
 
 ### youtube
 
@@ -169,6 +193,7 @@ Replaces the call with a table of contents built from the document's headings. T
 - `anchors` (optional): how the heading links are written.
   - `"github"` (default): the anchors GitHub gives headings, so the links work on GitHub. Repeated headings get `-1`, `-2` and so on.
   - `"kebab"`: lodash's `kebabCase` of the heading text. This was the only style before 11.2.0. Use `\[[macro:mdToc anchors="kebab"]]` to keep it.
+  - Any other value is an error.
 
 ### inlineFile
 

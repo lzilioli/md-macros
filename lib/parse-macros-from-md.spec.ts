@@ -1,6 +1,6 @@
 import { parseMacrosFromMd } from "./parse-macros-from-md";
 import assert from "assert";
-import { ParsedBlock, ParsedCodeBlock, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedTag, WikiLink } from "./index";
+import { Macro, ParsedBlock, ParsedCodeBlock, ParsedImage, ParsedLink, ParsedListItem, ParsedMacros, ParsedTag, WikiLink } from "./index";
 import { EMPTY_PARSE_RESULTS } from './EMPTY_PARSE_RESULTS';
 
 // Most tests below predate positions and list items: they compare results
@@ -8,7 +8,8 @@ import { EMPTY_PARSE_RESULTS } from './EMPTY_PARSE_RESULTS';
 // tags, without `line` / `endLine` on code blocks, and without `lists`. The
 // 'list items' and 'line numbers' tests at the end cover those.
 type Unplaced<T> = Omit<T, 'index' | 'line'>;
-interface UnplacedMacros extends Omit<ParsedMacros, 'img' | 'links' | 'wikiLinks' | 'tags' | 'lists' | 'codeBlocks'> {
+interface UnplacedMacros extends Omit<ParsedMacros, 'custom' | 'img' | 'links' | 'wikiLinks' | 'tags' | 'lists' | 'codeBlocks'> {
+	custom: Unplaced<Macro>[];
 	codeBlocks: Omit<ParsedCodeBlock, 'line' | 'endLine'>[];
 	img: Unplaced<ParsedImage>[];
 	links: Unplaced<ParsedLink>[];
@@ -28,7 +29,8 @@ function comparable(macros: ParsedMacros | UnplacedMacros): UnplacedMacros {
 	const rest: Record<string, unknown> = { ...macros };
 	delete rest.lists;
 	return {
-		...(rest as unknown as Omit<UnplacedMacros, 'img' | 'links' | 'wikiLinks' | 'tags' | 'codeBlocks'>),
+		...(rest as unknown as Omit<UnplacedMacros, 'custom' | 'img' | 'links' | 'wikiLinks' | 'tags' | 'codeBlocks'>),
+		custom: (macros.custom as Macro[]).map((item: Macro): Unplaced<Macro> => unplaced(item)),
 		codeBlocks: (macros.codeBlocks as ParsedCodeBlock[]).map((block: ParsedCodeBlock): Omit<ParsedCodeBlock, 'line' | 'endLine'> => {
 			const copy: Record<string, unknown> = { ...block };
 			delete copy.line;
@@ -51,7 +53,7 @@ export async function test(): Promise<void> {
 		it('works with no args', () => {
 			const macroText: string = `[[macro:sampleMacro]]`;
 			const macros: ParsedMacros = parseMacrosFromMd(macroText);
-			assert.deepEqual(macros.custom, [{
+			assert.deepEqual(macros.custom.map(unplaced), [{
 				name: 'sampleMacro',
 				args: {},
 				fullMatch: macroText,
@@ -61,7 +63,7 @@ export async function test(): Promise<void> {
 		it('works with a single macro with one arg', () => {
 			const macroText: string = `[[macro:youtube url="test"]]`;
 			const macros: ParsedMacros = parseMacrosFromMd(macroText);
-			assert.deepEqual(macros.custom, [{
+			assert.deepEqual(macros.custom.map(unplaced), [{
 				name: 'youtube',
 				args: {url: 'test'},
 				fullMatch: macroText,
@@ -74,7 +76,7 @@ export async function test(): Promise<void> {
 				arg1="val1"
 			]]`;
 			const macros: ParsedMacros = parseMacrosFromMd(macroText);
-			assert.deepEqual(macros.custom, [{
+			assert.deepEqual(macros.custom.map(unplaced), [{
 				name: 'youtube',
 				args: {url: 'test', arg1: 'val1'},
 				fullMatch: macroText,
@@ -90,6 +92,26 @@ export async function test(): Promise<void> {
 			assert.deepEqual(macros.custom, []);
 		});
 
+		it('keeps capital letters in argument names', () => {
+			const macros: ParsedMacros = parseMacrosFromMd(`[[macro:sample myArg="x" Other-Name="y"]]`);
+			assert.deepEqual(macros.custom[0].args, {myArg: 'x', 'Other-Name': 'y'});
+		});
+
+		it('turns "true" and "false" into booleans and leaves other values as text', () => {
+			const macros: ParsedMacros = parseMacrosFromMd(`[[macro:sample a="true" b=false c="3" d="text"]]`);
+			assert.deepEqual(macros.custom[0].args, {a: true, b: false, c: '3', d: 'text'});
+		});
+
+		it('records where each macro call is', () => {
+			const md: string = 'first line\n\nsome text [[macro:one]]\n[[macro:two\n\targ="x"\n]] [[macro:three]]';
+			const macros: ParsedMacros = parseMacrosFromMd(md);
+			assert.deepEqual(macros.custom.map((macro: Macro) => [macro.name, macro.index, macro.line]), [
+				['one', md.indexOf('[[macro:one]]'), 2],
+				['two', md.indexOf('[[macro:two'), 3],
+				['three', md.indexOf('[[macro:three]]'), 5],
+			]);
+		});
+
 		it('captures multiple macros', () => {
 			const macro0Text: string = `[[macro:youtube url="test1"]]`;
 			const macro1Text: string = `[[macro:youtube
@@ -101,13 +123,13 @@ export async function test(): Promise<void> {
 				test string ${macro1Text}
 			`;
 			const macros: ParsedMacros = parseMacrosFromMd(md);
-			assert.deepEqual(macros.custom[0], {
+			assert.deepEqual(unplaced(macros.custom[0]), {
 				name: 'youtube',
 				args: {url: 'test1'},
 				fullMatch: macro0Text,
 			});
 
-			assert.deepEqual(macros.custom[1], {
+			assert.deepEqual(unplaced(macros.custom[1]), {
 				name: 'youtube',
 				args: {url: 'test2', arg1: 'val1'},
 				fullMatch: macro1Text,

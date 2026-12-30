@@ -6,7 +6,9 @@ export const EXPECTED_PARSED_MACROS: ParsedMacros = {
     custom: [{
         name: 'youtube',
         args: { url: '<youtube embed url>' },
-        fullMatch: '[[macro:youtube url="<youtube embed url>"]]'
+        fullMatch: '[[macro:youtube url="<youtube embed url>"]]',
+        index: 75,
+        line: 6,
     }],
     headers: [{
         content: "# Todo List",

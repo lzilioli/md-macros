@@ -1,20 +1,31 @@
+import { defineMacro } from './define-macro';
+import { MacroDefinition } from './typedefs';
 import * as macros from './macros';
 import { replaceMacrosInMd } from './replace-macros-in-md';
 import assert from 'assert';
 import mock from 'mock-fs';
+import { z } from 'zod';
 
 export async function test(): Promise<void> {
 	describe( 'youtube macro', () => {
 
-		it('throws if no url', () => {
-            assert.throws((): void => {
-				macros.youtube({} as {url: string}, '');
-			}, new Error('youtube macro requires url argument'));
+		it('throws if no url', async () => {
+			await assert.rejects(
+				replaceMacrosInMd('[[macro:youtube]]', {youtube: macros.youtube}),
+				new Error('md-macros found 1 problem with macro calls:\n  line 1: youtube: missing required argument "url"'),
+			);
+		});
+
+		it('throws if url is empty', async () => {
+			await assert.rejects(
+				replaceMacrosInMd('[[macro:youtube url=""]]', {youtube: macros.youtube}),
+				/line 1: youtube: argument "url": /,
+			);
 		});
 
         it('replaces the url properly', async () => {
 			const url: string = 'TESTING';
-			const result: string = await macros.youtube({url}, '');
+			const result: string = await macros.youtube.run({url}, '');
 			assert.strictEqual(
 				result,
 				`<iframe
@@ -35,10 +46,11 @@ allowfullscreen
 			mock.restore();
 		})
 
-		it('throws if no path', () => {
-            assert.rejects((): Promise<string> => {
-				return macros.inlineFile({} as {path: string}, '');
-			}, new Error('inlineFile macro requires path argument'));
+		it('throws if no path', async () => {
+			await assert.rejects(
+				replaceMacrosInMd('[[macro:inlineFile]]', {inlineFile: macros.inlineFile}),
+				new Error('md-macros found 1 problem with macro calls:\n  line 1: inlineFile: missing required argument "path"'),
+			);
 		});
 
         it('returns the contents of the file', async () => {
@@ -49,7 +61,7 @@ allowfullscreen
 				}
 			})
 			const path: string = 'test/test.md';
-			const result: string = await macros.inlineFile({path}, '');
+			const result: string = await macros.inlineFile.run({path}, '');
 			assert.strictEqual(
 				result,
 				inlineText
@@ -61,9 +73,10 @@ allowfullscreen
 				'test': {}
 			})
 			const path: string = 'test/test.md';
-			assert.rejects(() => {
-				return macros.inlineFile({path}, '');
-			}, new Error('File not found: test/test.md'));
+			await assert.rejects(
+				macros.inlineFile.run({path}, ''),
+				new Error('File not found: test/test.md'),
+			);
 		});
 
         it('works in a greater context', async () => {
@@ -97,9 +110,10 @@ allowfullscreen
         });
 
 		it('should parse boolean parameters as actual booleans', async () => {
-			const testMacro = async (args: {flag?: boolean | string}): Promise<string> => {
-				return `flag=${args.flag} type=${typeof args.flag}`;
-			};
+			const testMacro: MacroDefinition<{flag?: boolean | string}> = defineMacro({
+				args: z.object({flag: z.union([z.boolean(), z.string()])}),
+				run: async ({flag}: {flag?: boolean | string}): Promise<string> => `flag=${flag} type=${typeof flag}`,
+			});
 
 			// Test without quotes - should parse as boolean true
 			const withoutQuotes: string = await replaceMacrosInMd('[[macro:test flag=true]]', {
@@ -135,7 +149,7 @@ allowfullscreen
 	describe( 'mdToc macro', () => {
 
 		it('returns the table of contents', async () => {
-			const result: string = await macros.mdToc({}, `Hello this is a markdown file.
+			const result: string = await macros.mdToc.run({anchors: 'github'}, `Hello this is a markdown file.
 
 This is a short document, but it needs a
 
@@ -182,7 +196,7 @@ finally...`);
 		});
 
 		it('does not leak TABLE_OF_CONTENTS_GOES_HERE text', async () => {
-			const result: string = await macros.mdToc({}, `---
+			const result: string = await macros.mdToc.run({anchors: 'github'}, `---
 title: A markown file with some front matter
 ---
 #aTag
@@ -297,7 +311,7 @@ console.log(result)
 # Table of Contents`;
 
 		it('builds GitHub-style anchors by default', async () => {
-			const result: string = await macros.mdToc({}, anchorsDoc);
+			const result: string = await macros.mdToc.run({anchors: 'github'}, anchorsDoc);
 			assert.strictEqual(result, `# Table of Contents
 
 -   [replaceMacrosInMd](#replacemacrosinmd)
@@ -317,7 +331,7 @@ console.log(result)
 		});
 
 		it('builds kebab-case anchors when anchors="kebab"', async () => {
-			const result: string = await macros.mdToc({anchors: 'kebab'}, anchorsDoc);
+			const result: string = await macros.mdToc.run({anchors: 'kebab'}, anchorsDoc);
 			assert.strictEqual(result, `# Table of Contents
 
 -   [replaceMacrosInMd](#replace-macros-in-md)
@@ -329,8 +343,8 @@ console.log(result)
 
 		it('throws on an unknown anchors value', async () => {
 			await assert.rejects(
-				macros.mdToc({anchors: 'slug'}, anchorsDoc),
-				/anchors must be "github" or "kebab", got "slug"/
+				replaceMacrosInMd('[[macro:mdToc anchors="slug"]]', {mdToc: macros.mdToc}),
+				/line 1: mdToc: argument "anchors": /,
 			);
 		});
 	} );

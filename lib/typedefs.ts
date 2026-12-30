@@ -1,9 +1,36 @@
-export type MacroMethod = (args: unknown, mdText: string) => Promise<string>;
+import type { z } from 'zod';
+
+// A macro argument's value as written in the markdown. `"true"` and `"false"`
+// become booleans. Everything else stays text, so use z.coerce.number() in a
+// schema to get a number.
+export type MacroArgValue = string | boolean;
+
+export interface MacroArgs {
+	[name: string]: MacroArgValue;
+}
+
+// Marks objects made by defineMacro, so replaceMacrosInMd can refuse anything else.
+export const MACRO_DEFINITION: unique symbol = Symbol.for('@lzilioli/md-macros/macro-definition');
+
+// A macro made with defineMacro: a strict zod schema for its arguments, and
+// the function that turns a call into text.
+export interface MacroDefinition<Args extends object = object> {
+	readonly [MACRO_DEFINITION]: true;
+	readonly args: z.ZodType<Args>;
+	run(args: Args, mdText: string): Promise<string>;
+}
+
+// The macros passed to replaceMacrosInMd, keyed by the name used in the markdown.
+export interface MacroSet {
+	[name: string]: MacroDefinition;
+}
 
 export interface Macro {
 	name: string;
-	args: unknown;
+	args: MacroArgs;
 	fullMatch: string;
+	index: number; // offset of fullMatch in the markdown
+	line: number; // 0-based line fullMatch starts on
 }
 
 // Returned from parseMacrosFromMd

@@ -2,6 +2,35 @@
 
 All notable changes to `@lzilioli/md-macros`. Versions follow [semantic versioning](https://semver.org): a major version bump means existing code may need changes.
 
+## 12.0.0 (2026-12-29)
+
+Every macro now declares its arguments with a [zod](https://zod.dev) schema, and every call is checked before any macro runs.
+
+**Breaking changes:**
+
+- Macros must be made with the new `defineMacro({ args, run })`. `args` is a zod object listing the macro's arguments, and `run` gets them checked and typed. `replaceMacrosInMd` refuses plain function macros, and the `MacroMethod` type is gone. To move a macro over, put its arguments in a `z.object` and its function in `run`:
+
+  ```typescript
+  // 11.x
+  postLink: async (args: {slug: string}) => `/blog/${args.slug}`,
+  // 12.0.0
+  postLink: defineMacro({
+  	args: z.object({ slug: z.string() }),
+  	run: async ({ slug }: {slug: string}) => `/blog/${slug}`,
+  }),
+  ```
+
+- Schemas are strict. A call with an argument name the macro doesn't declare is an error. Before, a misspelled argument like `widht="300px"` was silently dropped.
+- `replaceMacrosInMd` checks every call first. If any call names an unknown macro or has bad arguments, nothing runs, and it throws one error listing every bad call with its line number. The message for an unknown macro changed to `line 5: nope: no macro named "nope" was passed`.
+- The bundled `youtube`, `mdToc` and `inlineFile` are `defineMacro` results now, not functions. Call one directly with `macros.inlineFile.run({ path }, mdText)`. Their old hand-written error messages are replaced by the schema's, such as `missing required argument "url"`. `mdToc` with an `anchors` value other than `"github"` or `"kebab"` is now refused before anything runs.
+- Argument names keep their capital letters. Before, `myArg="x"` arrived as `myarg`, because arguments are read as HTML attributes, which are lowercased.
+
+**Other changes:**
+
+- `parseMacrosFromMd` results: each `custom` macro now carries `index` and `line`, like links and images. Its `args` type is `MacroArgs` (text or boolean values) instead of `unknown`.
+- New exports: `defineMacro`, `z` (the copy of zod md-macros uses, to build schemas with), and the types `MacroDefinition`, `MacroSet`, `MacroArgs` and `MacroArgValue`.
+- zod 4 is a new dependency.
+
 ## 11.2.0 (2026-12-27)
 
 - `mdToc` now writes the anchors GitHub gives headings, so table of contents links work on GitHub. Repeated headings get `-1`, `-2` and so on. The new `anchors` argument picks the style: `anchors="github"` (the default) or `anchors="kebab"` for the old lodash `kebabCase` anchors. **This changes the links in existing tables of contents.** Add `anchors="kebab"` to keep the old ones.
