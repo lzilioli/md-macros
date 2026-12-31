@@ -25,6 +25,9 @@ export function getCodeBlockExtractor(): CodeBlockExtractor {
 		}
 		if (areWeInCodeBlock) {
 			const type: 'inline' | 'block' = node.type === 'code' ? 'inline' : 'block';
+			if (node.literal === null) {
+				throw new Error(`md-macros: CommonMark returned a ${node.type} node with no text`);
+			}
 			let codeBlockText: string = node.literal;
 			if (node.type === 'code') {
 				// There is a discrepancy between the commonmark spec/behavior

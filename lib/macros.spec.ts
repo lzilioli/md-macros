@@ -341,6 +341,31 @@ console.log(result)
 -   [Table of Contents](#table-of-contents)`);
 		});
 
+		it('leaves out # lines inside fenced code blocks', async () => {
+			const doc: string = [
+				'[[macro:mdToc]]',
+				'',
+				'# Install',
+				'',
+				'```bash',
+				'# not a heading',
+				'```',
+				'',
+				'~~~~',
+				'```',
+				'# still code',
+				'~~~~',
+				'',
+				'## Use',
+			].join('\n');
+			const result: string = await replaceMacrosInMd(doc, {mdToc: macros.mdToc});
+			assert.ok(result.startsWith(`# Table of Contents
+
+-   [Install](#install)
+    -   [Use](#use)
+`), result);
+		});
+
 		it('throws on an unknown anchors value', async () => {
 			await assert.rejects(
 				replaceMacrosInMd('[[macro:mdToc anchors="slug"]]', {mdToc: macros.mdToc}),

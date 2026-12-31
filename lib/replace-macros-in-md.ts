@@ -76,11 +76,23 @@ export async function replaceMacrosInMd(md: string, macros: MacroSet = bundledMa
 		throw new Error(`md-macros found ${count} with macro calls:\n  ${problems.join('\n  ')}`);
 	}
 
-	// Run each macro and replace its call with what it returns
-	let newString: string = md;
+	// Run each macro, then put its output where its call was. Each call is cut
+	// out at its own position, so the output is inserted as written ($& and $1
+	// stay as they are) and an escaped copy of the same call is left alone.
+	const outputs: string[] = [];
 	for (const call of calls) {
-		const macroResults: string = await call.definition.run(call.args, md);
-		newString = newString.replace(call.macro.fullMatch, macroResults);
+		outputs.push(await call.definition.run(call.args, md));
 	}
-	return newString;
+	let newString: string = '';
+	let copiedUpTo: number = 0;
+	calls.forEach((call: CheckedCall, i: number): void => {
+		const index: number = call.macro.index;
+		const fullMatch: string = call.macro.fullMatch;
+		if (md.slice(index, index + fullMatch.length) !== fullMatch) {
+			throw new Error(`md-macros: the call to ${call.macro.name} on line ${call.macro.line + 1} is not where the parser said it is`);
+		}
+		newString += md.slice(copiedUpTo, index) + outputs[i];
+		copiedUpTo = index + fullMatch.length;
+	});
+	return newString + md.slice(copiedUpTo);
 }

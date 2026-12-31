@@ -2,6 +2,15 @@
 
 All notable changes to `@lzilioli/md-macros`. Versions follow [semantic versioning](https://semver.org): a major version bump means existing code may need changes.
 
+## 12.0.1 (2026-12-31)
+
+**Fixes:**
+
+- Macro output is inserted exactly as the macro returned it. Before, `$&`, `$1`, `$'` and similar patterns in the output were treated as JavaScript replacement patterns and garbled.
+- Each call is replaced at its own position. Before, md-macros replaced the first matching text, so an escaped `\[[macro:x]]` that came before a real `[[macro:x]]` was replaced instead of the real call.
+- `mdToc` and the parsed `headers` leave out `#` lines inside fenced code blocks (```` ``` ```` or `~~~`). Before, a shell comment in a code block showed up in the table of contents.
+- The package is built with TypeScript's `strict` mode. The published types now mark required arguments as required: `macros.youtube` takes `{url: string}`, not `{url?: string}`. A few states that can't happen now throw a clear error instead of continuing with `undefined`.
+
 ## 12.0.0 (2026-12-29)
 
 Every macro now declares its arguments with a [zod](https://zod.dev) schema, and every call is checked before any macro runs.

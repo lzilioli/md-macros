@@ -70,6 +70,9 @@ function parseListItems(itemNodes: commonmark.Node[], splitMd: string[], lineSta
 		}
 		const taskMatch: RegExpExecArray | null = TASK_BOX.exec(first.slice(markerMatch[0].length));
 		const parentItem: commonmark.Node | null = item.parent ? item.parent.parent : null;
+		if (!item.parent) {
+			throw new Error(`md-macros: CommonMark reported a list item at line ${line + 1} that is not inside a list`);
+		}
 		let outerList: commonmark.Node = item.parent;
 		for (let node: commonmark.Node | null = item.parent; node; node = node.parent) {
 			if (node.type === 'list') {
@@ -96,14 +99,7 @@ function parseListItems(itemNodes: commonmark.Node[], splitMd: string[], lineSta
 	});
 }
 
-interface NodeWalker {
-	next: () => WalkerEvent;
-}
-
-export interface WalkerEvent {
-	entering: boolean;
-	node: commonmark.Node;
-}
+export type WalkerEvent = commonmark.NodeWalkingStep;
 
 export function parseMacrosFromMd(md: string): ParsedMacros {
 	// The things we are parsing out of the file
@@ -123,7 +119,7 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 	// Markdown parser which will help us walk the tree
 	const reader: commonmark.Parser = new commonmark.Parser();
 	const parsed: commonmark.Node = reader.parse(md);
-	const walker: NodeWalker = parsed.walker();
+	const walker: commonmark.NodeWalker = parsed.walker();
 
 	// Variables used while walking the tree
 	let event: WalkerEvent | null;
@@ -243,7 +239,7 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		}
 		if (/^\s*?\d+?\. \[x? ?\].*?$|^\s*?- \[x? ?\].*?$/gi.test(line)) {
 			const completed: boolean = /\[X\]/i.test(line);
-			const indentMatch: RegExpExecArray = /^\s+/.exec(line.replace(/\t/g, '  '));
+			const indentMatch: RegExpExecArray | null = /^\s+/.exec(line.replace(/\t/g, '  '));
 			let indentLevel: number = 0;
 			if (indentMatch) {
 				indentLevel = indentMatch[0].length / 2;
@@ -254,10 +250,15 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 			// We have increased the indent level
 			if (indentLevel > lastTaskIndentLevel) {
 				previousTaskParent.push(curTaskParent);
-				curTaskParent = last(tasks);
+				const previousTask: ParsedTask | undefined = last(tasks);
+				if (!previousTask) {
+					throw new Error(`md-macros: the task on line ${lineNo + 1} is indented, but no task came before it`);
+				}
+				curTaskParent = previousTask;
 			} else if (indentLevel < lastTaskIndentLevel) {
 				while (indentLevel < lastTaskIndentLevel && previousTaskParent.length) {
-					curTaskParent = previousTaskParent.pop();
+					// The loop checks the length first, so pop() always returns an entry.
+					curTaskParent = previousTaskParent.pop() as ParsedHeader | ParsedTask | null;
 					lastTaskIndentLevel--;
 				}
 			}
@@ -275,7 +276,7 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		taskIdx += line.length + 1;
 	});
 
-	let macroMatch: RegExpExecArray = macroRegex.exec(md);
+	let macroMatch: RegExpExecArray | null = macroRegex.exec(md);
 	while (macroMatch) {
 		const macroText: string = macroMatch[1].trim();
 		const fullMatch: string = macroMatch[0];
@@ -330,12 +331,15 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		macroMatch = macroRegex.exec(md);
 	}
 
-	let imageOrLinkMatch: RegExpExecArray = inlineImgOrLinkRegex.exec(md);
+	let imageOrLinkMatch: RegExpExecArray | null = inlineImgOrLinkRegex.exec(md);
 	while (imageOrLinkMatch) {
 		const fullMatch: string = imageOrLinkMatch[0].trim();
 		const imageOrLinkIndex: number = imageOrLinkMatch.index + imageOrLinkMatch[0].indexOf(fullMatch);
 		inlineImgPartsRexex.lastIndex = 0;
-		const partsMatch: RegExpExecArray = inlineImgPartsRexex.exec(fullMatch);
+		const partsMatch: RegExpExecArray | null = inlineImgPartsRexex.exec(fullMatch);
+		if (!partsMatch) {
+			throw new Error(`md-macros: could not split the link or image "${fullMatch}" into its parts`);
+		}
 		const altText: string = partsMatch[1] || '';
 		const urlAndTitle: string = partsMatch[2];
 		let src: string;
@@ -347,14 +351,15 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 				src = urlAndTitle.substr(0, endOfMacroCall).trim();
 				title = restOfString.trim();
 			} else {
+				// split() always returns at least one entry.
 				const split: string[] = restOfString.split(' ');
-				src = urlAndTitle.substr(0, endOfMacroCall).trim() + split.shift().trim();
-				title = split.join(' ');
+				src = urlAndTitle.substr(0, endOfMacroCall).trim() + split[0].trim();
+				title = split.slice(1).join(' ');
 			}
 		} else {
 			const split: string[] = urlAndTitle.split(' ');
-			src = split.shift();
-			title = split.join(' ').trim();
+			src = split[0];
+			title = split.slice(1).join(' ').trim();
 		}
 		// Obsidian/CommonMark-lenient: strip wrapping quotes when present, but keep
 		// an unquoted title verbatim rather than throwing. A single malformed title
@@ -386,7 +391,7 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		imageOrLinkMatch = inlineImgOrLinkRegex.exec(md);
 	}
 
-	let referencesMatch: RegExpExecArray = referenceValsRegex.exec(md);
+	let referencesMatch: RegExpExecArray | null = referenceValsRegex.exec(md);
 	while (referencesMatch) {
 		const isWithinCodeBlock: boolean = isIndexWithinParsedBlocks(referencesMatch.index, [
 			...codeBlocks,
@@ -397,8 +402,8 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 			const refKey: string = referencesMatch[1].trim();
 			const urlAndTitle: string = referencesMatch[2].trim();
 			const split: string[] = urlAndTitle.split(' ');
-			const value: string = split.shift();
-			let title: string = split.join(' ').trim();
+			const value: string = split[0];
+			let title: string = split.slice(1).join(' ').trim();
 			// Lenient (see inline image/link titles above): keep an unquoted
 			// reference title verbatim instead of throwing.
 			if (title.length && title.startsWith('"') && title.endsWith('"')) {
@@ -417,7 +422,7 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		referencesMatch = referenceValsRegex.exec(md);
 	}
 
-	let referencesImgOrLinkMatch: RegExpExecArray = referenceImgOrLinkRegex.exec(md);
+	let referencesImgOrLinkMatch: RegExpExecArray | null = referenceImgOrLinkRegex.exec(md);
 	while (referencesImgOrLinkMatch) {
 		const fullMatch: string = referencesImgOrLinkMatch[0].trim();
 		const refText: string = referencesImgOrLinkMatch[1].trim();
@@ -449,7 +454,7 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		referencesImgOrLinkMatch = referenceImgOrLinkRegex.exec(md);
 	}
 
-	let selfReferenceMatch: RegExpExecArray = selfReferenceRegex.exec(md);
+	let selfReferenceMatch: RegExpExecArray | null = selfReferenceRegex.exec(md);
 	while (selfReferenceMatch) {
 		const fullMatch: string = selfReferenceMatch[0].trim();
 		const refKey: string = selfReferenceMatch[1].trim();
@@ -524,7 +529,7 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 		});
 	}
 
-	let tagsMatch: RegExpExecArray = tagRegex.exec(md);
+	let tagsMatch: RegExpExecArray | null = tagRegex.exec(md);
 	while(tagsMatch) {
 		// regex has 2 groups, one for start of string, another for preceded by
 		// white space. fall back to the latter match if the former didnt contain
@@ -576,6 +581,8 @@ export function parseMacrosFromMd(md: string): ParsedMacros {
 }
 
 const headerRegex: RegExp = /^(#+) /g;
+// A code fence: up to three spaces, then three or more backticks or tildes.
+const fenceRegex: RegExp = /^ {0,3}(`{3,}|~{3,})/;
 export function parseHeadersFromMd(md: string | string[]): ParsedHeader[] {
 	const headers: ParsedHeader[] = [];
 	let splitMd: string[];
@@ -584,13 +591,28 @@ export function parseHeadersFromMd(md: string | string[]): ParsedHeader[] {
 	} else {
 		splitMd = md.split('\n');
 	}
-	// Parse out headers
+	// Parse out headers. A # line inside a fenced code block is not a heading.
 	let headerIdx: number = 0;
+	let openFence: string | null = null;
 	splitMd.forEach((line: string, lineNo: number): void => {
-		headerRegex.lastIndex = 0;
-		if (!line.match(headerRegex)) {
+		const fence: RegExpMatchArray | null = line.match(fenceRegex);
+		if (fence) {
+			if (openFence === null) {
+				openFence = fence[1];
+			} else if (fence[1][0] === openFence[0] && fence[1].length >= openFence.length && line.trim() === fence[1]) {
+				openFence = null;
+			}
 			headerIdx += line.length + 1;
 			return;
+		}
+		headerRegex.lastIndex = 0;
+		if (openFence !== null || !line.match(headerRegex)) {
+			headerIdx += line.length + 1;
+			return;
+		}
+		const levelMatch: RegExpExecArray | null = headerRegex.exec(line);
+		if (!levelMatch) {
+			throw new Error(`md-macros: line ${lineNo + 1} looked like a heading and then did not match`);
 		}
 		const header: ParsedHeader = {
 			text: line.replace(headerRegex, ''),
@@ -598,7 +620,7 @@ export function parseHeadersFromMd(md: string | string[]): ParsedHeader[] {
 			content: line,
 			length: line.length,
 			index: headerIdx,
-			level: headerRegex.exec(line)[1].length as 1 | 2 | 3 | 4 | 5 | 6,
+			level: levelMatch[1].length as 1 | 2 | 3 | 4 | 5 | 6,
 		};
 		headers.push(header);
 		headerIdx += line.length + 1;

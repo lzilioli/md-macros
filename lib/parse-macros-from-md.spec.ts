@@ -929,7 +929,7 @@ but not #1: test but #what. is cool but should remove the period.`;
 				],
 			};
 			assert.deepEqual(comparable(macros), comparable(expected));
-			macros.quotes.forEach((codeBlock: ParsedCodeBlock): void => {
+			macros.quotes.forEach((codeBlock: ParsedBlock): void => {
 				// Check that all of the code block ranges are correct
 				assert.strictEqual(
 					md.substr(codeBlock.index, codeBlock.length),
@@ -1204,10 +1204,8 @@ Ahh. Thats right.
 
 	it('does not throw on an unquoted inline link title; keeps it verbatim and still parses the rest', () => {
 		const md: string = `[a link](http://example.com some title)\n\n[[Survivor]]\n`;
-		let macros: ParsedMacros;
-		assert.doesNotThrow((): void => {
-			macros = parseMacrosFromMd(md);
-		});
+		// A throw here fails the test.
+		const macros: ParsedMacros = parseMacrosFromMd(md);
 		assert.equal(macros.links.length, 1);
 		assert.equal(macros.links[0].href, 'http://example.com');
 		assert.equal(macros.links[0].title, 'some title');
@@ -1224,10 +1222,8 @@ Ahh. Thats right.
 
 	it('does not throw on duplicate reference keys; first definition wins', () => {
 		const md: string = `[ref]: http://first.com\n[ref]: http://second.com\n`;
-		let macros: ParsedMacros;
-		assert.doesNotThrow((): void => {
-			macros = parseMacrosFromMd(md);
-		});
+		// A throw here fails the test.
+		const macros: ParsedMacros = parseMacrosFromMd(md);
 		assert.equal(macros.references['ref'].value, 'http://first.com');
 	});
 

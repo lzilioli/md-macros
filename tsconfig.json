@@ -1,6 +1,6 @@
 {
     "compilerOptions": {
-        "noImplicitAny": false,
+        "strict": true,
         "removeComments": true,
         "allowSyntheticDefaultImports": true,
         "esModuleInterop": true,

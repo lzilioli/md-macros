@@ -1,6 +1,6 @@
 {
   "name": "@lzilioli/md-macros",
-  "version": "12.0.0",
+  "version": "12.0.1",
   "author": "Luke Zilioli (elzee08@gmail.com)",
   "main": "dist/lib/index.js",
   "types": "dist/lib/index.d.ts",
@@ -36,8 +36,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/commonmark": "0.27.10",
     "@types/lodash": "^4.14.191",
     "@types/mocha": "^10.0.1",
+    "@types/mock-fs": "4.13.4",
     "@types/node": "22.20.8",
     "@typescript-eslint/eslint-plugin": "8.71.2",
     "@typescript-eslint/parser": "8.71.2",

@@ -240,5 +240,33 @@ allowfullscreen
 				`Hello, User:\n\thello world`
 			);
 		});
+
+		it('inserts output containing $ patterns as written', async () => {
+			const dollars: MacroSet = {
+				price: defineMacro({ args: z.object({}), run: async (): Promise<string> => "costs $5, $& and $1 and $'" }),
+			};
+			assert.strictEqual(
+				await replaceMacrosInMd('Before [[macro:price]] after', dollars),
+				"Before costs $5, $& and $1 and $' after",
+			);
+		});
+
+		it('replaces the real call, not an escaped copy before it', async () => {
+			const hi: MacroSet = {
+				hi: defineMacro({ args: z.object({}), run: async (): Promise<string> => 'HI' }),
+			};
+			assert.strictEqual(
+				await replaceMacrosInMd('Write \\[[macro:hi]] to get [[macro:hi]].', hi),
+				'Write \\[[macro:hi]] to get HI.',
+			);
+		});
+
+		it('replaces repeated calls in order', async () => {
+			let n: number = 0;
+			const counter: MacroSet = {
+				n: defineMacro({ args: z.object({}), run: async (): Promise<string> => String(++n) }),
+			};
+			assert.strictEqual(await replaceMacrosInMd('[[macro:n]] [[macro:n]] [[macro:n]]', counter), '1 2 3');
+		});
 	} );
 }
